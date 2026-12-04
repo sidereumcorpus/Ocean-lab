@@ -2,14 +2,14 @@ import { USBRecovery } from './usb-recovery.js?v=disconnect-1';
 import { SpectroscopySession, signalCounts, usesOpticalDark } from './spectroscopy.js?v=disconnect-1';
 import { initializeWorkspace } from "./ui.js";
 import { selectSpectrometer, createSpectrometerForDevice } from "./spectrometer.js?v=disconnect-1";
-import { DatasetPanel, downloadFile } from "./dataset-ui.js?v=disconnect-1";
+import { DatasetPanel, downloadFile } from "./dataset-ui.js?v=live-snapshot-1";
 import { datasetCSV } from "./datasets.js?v=disconnect-1";
 import { gridSignature, alignGrid } from "./calibration.js?v=disconnect-1";
 import { CalibrationPanel } from "./calibration-ui.js?v=disconnect-1";
 
 const $ = id => document.getElementById(id);
 const state = {
-  driver: null, demo: false, busy: false, live: false,
+  driver: null, demo: false, busy: false, live: false, liveStartFrames: 0,
   closing: false, forceClosing: false, epoch: 0, frame: null, wavelengths: null, frames: 0, reviewing: false, factorySignature: null
 };
 const canvas = $("plot");
@@ -82,9 +82,15 @@ function update() {
   $('forceDisconnect').hidden=!state.closing || !state.driver?._draining;
   $('forceDisconnect').disabled=!state.closing || !state.driver?._draining || state.forceClosing;
   $("retryUSB").disabled = !recovery?.target || connected || recovering || state.busy || state.closing || dataBusy;
-  ["capture","live","calibrate"].forEach(id => {
+  ["live","calibrate"].forEach(id => {
     $(id).disabled = !connected || state.busy || dataBusy || state.live || state.closing;
   });
+  // Live capture snapshots a completed frame; it never starts a second USB scan.
+  $("capture").disabled = state.live
+    ? !connected || !state.frame || state.frames <= state.liveStartFrames || state.reviewing || !collections?.ready || dataBusy || state.closing
+    : !connected || state.busy || dataBusy || state.closing;
+  $("capture").textContent = state.live ? "Capture frame" : "Capture";
+  $("capture").title = state.live ? "Save the latest completed live frame to the dataset" : "Acquire a single spectrum";
   if(state.reviewing) $("calibrate").disabled=true;
   $("stop").disabled = !state.live;
   $("export").disabled = !state.frame;
@@ -363,7 +369,9 @@ async function acquire(config, {reference = false} = {}) {
   renderFrame();
   return state.frame;
 }
-$("capture").addEventListener("click", () => run(async () => {
+$("capture").addEventListener("click", () => {
+  if(state.live) { void collections.captureFrame(); return; }
+  void run(async () => {
   const config = settings(), epoch = state.epoch;
   await prepare(config);
   if (epoch !== state.epoch) return;
@@ -373,7 +381,8 @@ $("capture").addEventListener("click", () => run(async () => {
     notify(state.demo ? "Simulated frame captured." : "Spectrum captured.");
     log("Single frame captured.");
   }
-}));
+  });
+});
 $("live").addEventListener("click", () => run(async () => {
   const config = settings(), epoch = state.epoch;
   const recording=$('recordLive').checked;
@@ -382,6 +391,7 @@ $("live").addEventListener("click", () => run(async () => {
   const datasetId=recording?await collections.ensureActive():null;
   await prepare(config);
   if (epoch !== state.epoch) return;
+  state.liveStartFrames = state.frames;
   state.live = true;
   update();
   notify(state.demo ? "Live demo · simulated spectra." : "Live acquisition running.");
@@ -390,6 +400,7 @@ $("live").addEventListener("click", () => run(async () => {
   // Acquisition and persistence are both serialized: no unsaved write backlog.
   while (state.live && epoch === state.epoch && active()) {
     const frame=await acquire(config);
+    update();
     if(frame && recording && performance.now()-lastSaved>=interval) {
       await collections.save(frame,datasetId);lastSaved=performance.now();saved++;
       $('saveStatus').textContent='Recording '+saved+' / '+limit+' frames saved';
@@ -555,6 +566,7 @@ $('closeHelp').addEventListener('click',()=>$('helpDialog').close());
 collections=new DatasetPanel({
   getFrame:()=>state.frame,
   canEdit:()=>!state.busy&&!state.live&&!state.closing,
+  canSave:()=>!state.closing && (state.live ? state.frames > state.liveStartFrames : !state.busy),
   isLive:()=>state.live,
   review:frame=>{
     state.frame=frame;state.reviewing=true;$('sampleLabel').value=frame.label||'';
