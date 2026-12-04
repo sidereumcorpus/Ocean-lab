@@ -407,3 +407,11 @@ The public disconnect() method remains immediate for fatal-error handling.
 Application-initiated normal teardown uses disconnectGracefully(). The Jaz OEM
 USB command table specifies no eject command and marks 04 Set Shutdown Mode as
 ignored. We do not send guessed shutdown, lamp or reset commands on normal exit.
+
+## Capture during live acquisition
+
+While live acquisition runs, **Capture frame** or **Save frame** saves the latest
+completed frame to the active dataset without stopping acquisition or requesting
+an extra USB scan. This also works during timed recording; saves share a queue.
+The original timestamp, pixel values and calibration are preserved. Repeated
+saves of the same frame update that capture without creating duplicates.
