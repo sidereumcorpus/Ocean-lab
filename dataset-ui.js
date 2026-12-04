@@ -13,6 +13,7 @@ export class DatasetPanel {
     this.callbacks=callbacks;this.store=new DatasetStore();
     this.datasets=[];this.frames=[];this.activeId='';this.ready=false;this.busy=false;
     this.reviewedId='';
+    this.saveQueue=Promise.resolve();
   }
   async init() {
     this.bind();
@@ -51,14 +52,14 @@ export class DatasetPanel {
     for(const id of ['datasetTitle','datasetNotes','saveDatasetDetails','deleteDataset','exportDataset','backupDataset']) {
       if(!this.dataset)$(id).disabled=true;
     }
-    if(!this.callbacks.getFrame())$('saveFrame').disabled=true;
+    $('saveFrame').disabled=!this.ready||this.busy||!this.callbacks.canSave()||!this.callbacks.getFrame();
     $('recordState').textContent=$('recordLive').checked
       ? this.callbacks.isLive()?'Recording to dataset':'Ready to record. Start live to collect the configured series.'
       : 'Live mode is preview-only. Enable recording above to save a series.';
     for(const button of $('captureRows').querySelectorAll('button'))button.disabled=locked;
   }
-  async action(operation) {
-    if(this.busy||!this.callbacks.canEdit())return;
+  async action(operation, {saving=false}={}) {
+    if(this.busy||!(saving?this.callbacks.canSave():this.callbacks.canEdit()))return;
     this.busy=true;this.callbacks.update();this.update();
     try{await operation();}
     catch(error){this.callbacks.notify(error.name==='QuotaExceededError'
@@ -73,7 +74,25 @@ export class DatasetPanel {
     }
     return this.activeId;
   }
-  async save(frame,datasetId=null) {
+  save(frame,datasetId=null) {
+    // Recording and manual snapshots share one persistence queue. Copy before
+    // awaiting so subsequent live frames cannot change the saved measurement.
+    const snapshot=structuredClone(frame);
+    const run=this.saveQueue.then(()=>this._save(snapshot,datasetId));
+    this.saveQueue=run.catch(()=>{});
+    return run;
+  }
+  async captureFrame() {
+    const frame=this.callbacks.getFrame();
+    if(!frame)return;
+    const snapshot=structuredClone(frame);
+    snapshot.label=$('sampleLabel').value.trim()||snapshot.label||'';
+    return this.action(async()=>{
+      await this.save(snapshot);
+      this.callbacks.notify('Frame saved to '+this.dataset.name+'.');
+    },{saving:true});
+  }
+  async _save(frame,datasetId=null) {
     const id=datasetId||await this.ensureActive();
     if(this.frames.length>=MAX_FRAMES && !this.frames.some(f=>f.captureId===frame.captureId)) {
       throw new Error('Dataset limit reached ('+MAX_FRAMES+' frames). Create another dataset.');
@@ -140,11 +159,7 @@ export class DatasetPanel {
       if(!confirm('Delete dataset "'+this.dataset.name+'" and all '+this.frames.length+' captures? Export a JSON backup first.'))return;
       await this.store.deleteDataset(this.activeId);this.activeId='';await this.refresh();
     }));
-    $('saveFrame').addEventListener('click',()=>this.action(async()=>{
-      const f=this.callbacks.getFrame();if(!f)return;
-      await this.save({...f,label:$('sampleLabel').value.trim()||f.label||''});
-      this.callbacks.notify('Frame saved to '+this.dataset.name+'.');
-    }));
+    $('saveFrame').addEventListener('click',()=>this.captureFrame());
     $('exportDataset').addEventListener('click',()=>this.action(async()=>{
       downloadFile(fileName(this.dataset.name)+'.csv',datasetCSV(this.dataset,this.frames),'text/csv;charset=utf-8');
       this.callbacks.notify('Dataset CSV exported with all captures and acquisition metadata.');
