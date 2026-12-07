@@ -1,4 +1,6 @@
-import { DatasetStore, MAX_FRAMES, framePeak, encodeBackup, decodeBackup, datasetCSV } from './datasets.js?v=disconnect-1';
+import { withFrameColor } from './colorimetry.js?v=color-1';
+import { createColorPreview } from './color-ui.js?v=color-1';
+import { DatasetStore, MAX_FRAMES, framePeak, encodeBackup, decodeBackup, datasetCSV } from './datasets.js?v=color-1';
 const $=id=>document.getElementById(id);
 export function downloadFile(name,content,type) {
   const url=URL.createObjectURL(new Blob([content],{type}));
@@ -77,7 +79,7 @@ export class DatasetPanel {
   save(frame,datasetId=null) {
     // Recording and manual snapshots share one persistence queue. Copy before
     // awaiting so subsequent live frames cannot change the saved measurement.
-    const snapshot=structuredClone(frame);
+    const snapshot=withFrameColor(structuredClone(frame),this.callbacks.includeColors?.() ?? false);
     const run=this.saveQueue.then(()=>this._save(snapshot,datasetId));
     this.saveQueue=run.catch(()=>{});
     return run;
@@ -123,7 +125,11 @@ export class DatasetPanel {
         frame.source==='simulated'?'SIMULATED':frame.profile.toUpperCase(),
         frame.integration.toLocaleString()+' µs'+(frame.calibration?' · aligned':''),
         peak.intensity.toLocaleString()+(peak.wavelength===null?'':' @ '+peak.wavelength.toFixed(2)+' nm')];
-      for(const value of cells){const td=document.createElement('td');td.textContent=value;tr.append(td);}
+      for(const [index,value] of cells.entries()) {
+        const td=document.createElement('td');
+        if(index===0)td.append(createColorPreview(frame));
+        const label=document.createElement('span');label.textContent=value;td.append(label);tr.append(td);
+      }
       const actions=document.createElement('td');
       const review=document.createElement('button');review.textContent='Review';
       review.setAttribute('aria-label','Review '+(frame.label||frame.timestamp));
@@ -161,11 +167,11 @@ export class DatasetPanel {
     }));
     $('saveFrame').addEventListener('click',()=>this.captureFrame());
     $('exportDataset').addEventListener('click',()=>this.action(async()=>{
-      downloadFile(fileName(this.dataset.name)+'.csv',datasetCSV(this.dataset,this.frames),'text/csv;charset=utf-8');
+      downloadFile(fileName(this.dataset.name)+'.csv',datasetCSV(this.dataset,this.frames,{includeColors:this.callbacks.includeColors?.() ?? false}),'text/csv;charset=utf-8');
       this.callbacks.notify('Dataset CSV exported with all captures and acquisition metadata.');
     }));
     $('backupDataset').addEventListener('click',()=>this.action(async()=>{
-      downloadFile(fileName(this.dataset.name)+'.ocean.json',encodeBackup(this.dataset,this.frames),'application/json');
+      downloadFile(fileName(this.dataset.name)+'.ocean.json',encodeBackup(this.dataset,this.frames,{includeColors:this.callbacks.includeColors?.() ?? false}),'application/json');
       this.callbacks.notify('JSON backup exported. Import it on another browser or computer.');
     }));
     $('importDataset').addEventListener('click',()=>$('importFile').click());
