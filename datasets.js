@@ -1,3 +1,4 @@
+import { COLOR_METHOD, spectrumColor, withFrameColor } from './colorimetry.js?v=color-1';
 import { validateCalibration } from './calibration.js?v=disconnect-1';
 /** Local, dependency-free dataset storage and portable file formats. */
 export const MAX_FRAMES = 2000;
@@ -72,6 +73,12 @@ export function normalizeFrame(frame) {
     }
     normalized.factoryWavelengths=Float64Array.from(base);
   }
+  // Only this documented method is accepted. Recompute derived values rather
+  // than trusting unvalidated numbers or CSS from imported JSON.
+  if(frame.color !== undefined) {
+    if(!frame.color || frame.color.version!==1 || frame.color.method!==COLOR_METHOD)throw new Error('Unsupported color conversion metadata.');
+    normalized.color=spectrumColor(normalized);
+  }
   return normalized;
 }
 export function framePeak(frame) {
@@ -79,10 +86,10 @@ export function framePeak(frame) {
   for (let i=1;i<frame.intensities.length;i++) if(frame.intensities[i]>frame.intensities[index]) index=i;
   return { index, intensity:frame.intensities[index], wavelength:frame.wavelengths ? frame.wavelengths[index] : null };
 }
-export function encodeBackup(dataset, frames) {
+export function encodeBackup(dataset, frames, {includeColors}={}) {
   return JSON.stringify({format:'ocean-lab-dataset',version:1,
     dataset:{name:dataset.name,notes:dataset.notes,createdAt:dataset.createdAt},
-    frames:frames.map(f => {const v=normalizeFrame(f);return {...v,
+    frames:frames.map(f => {const v=normalizeFrame(includeColors===undefined?f:withFrameColor(f,includeColors));return {...v,
       intensities:Array.from(v.intensities),wavelengths:v.wavelengths?Array.from(v.wavelengths):null,
       ...(v.factoryWavelengths?{factoryWavelengths:Array.from(v.factoryWavelengths)}:{})};})});
 }
@@ -103,17 +110,28 @@ function csvCell(value) {
   return '"'+s.replace(/"/g,'""')+'"';
 }
 /** Long-form CSV: rows remain valid when captures have different pixel grids. */
-export function datasetCSV(dataset, frames) {
-  const rows=['dataset,capture_id,sample_label,timestamp_utc,source,profile,serial,spectrum_type,integration_us,pixel,wavelength_nm,intensity_counts,calibration_kind,calibration_id,calibration_name,offset_nm,reference_nm,reference_peak_pixel,factory_wavelength_nm,raw_active_start,autoscale_level,optical_dark_mean_counts,jaz_channel'];
+export function datasetCSV(dataset, frames, {includeColors}={}) {
+  const colors=includeColors ?? frames.some(f=>f.color!==undefined);
+  const colorColumns=['color_method','color_status','color_white_point','color_normalization','color_input',
+    'color_range_min_nm','color_range_max_nm','color_partial','color_out_of_gamut',
+    'color_r','color_g','color_b','color_alpha','color_L_star','color_a_star','color_b_star',
+    'color_h_deg','color_s_percent','color_l_percent','color_X','color_Y','color_Z'];
+  const rows=['dataset,capture_id,sample_label,timestamp_utc,source,profile,serial,spectrum_type,integration_us,pixel,wavelength_nm,intensity_counts,calibration_kind,calibration_id,calibration_name,offset_nm,reference_nm,reference_peak_pixel,factory_wavelength_nm,raw_active_start,autoscale_level,optical_dark_mean_counts,jaz_channel'+(colors?','+colorColumns.join(','):'')];
   for(const frame of frames) {
-    const f=normalizeFrame(frame);
+    const f=normalizeFrame(includeColors===true?withFrameColor(frame,true):frame);
+    const c=f.color;
+    const colorValues=c?[c.method,c.status,c.whitePoint,c.normalization,c.input,
+      ...(c.rangeNm||['','']),c.partial??'',c.outOfGamut??'',
+      ...(c.rgba||['','','','']),...(c.lab||['','','']),...(c.hsl||['','','']),...(c.xyz||['','',''])]
+      :colorColumns.map(()=>'');
     for(let p=0;p<f.intensities.length;p++) rows.push([
       dataset.name,f.captureId,f.label,f.timestamp,f.source,f.profile,f.serial,
       f.mode,f.integration,p,f.wavelengths?f.wavelengths[p]:'',f.intensities[p],
       f.calibration?.kind||(f.wavelengths?'factory':'none'),f.calibration?.id||'',f.calibration?.name||'',
       f.calibration?.offsetNm??'',f.calibration?.referenceNm??'',f.calibration?.peakPixel??'',
       f.factoryWavelengths?f.factoryWavelengths[p]:f.wavelengths?f.wavelengths[p]:'',
-      f.detector?.activeStart??'',f.detector?.autoscaleLevel??'',f.detector?.opticalDarkMean??'',f.channel??''
+      f.detector?.activeStart??'',f.detector?.autoscaleLevel??'',f.detector?.opticalDarkMean??'',f.channel??'',
+      ...(colors?colorValues:[])
     ].map(csvCell).join(','));
   }
   return rows.join('\r\n');
