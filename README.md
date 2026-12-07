@@ -415,3 +415,59 @@ completed frame to the active dataset without stopping acquisition or requesting
 an extra USB scan. This also works during timed recording; saves share a queue.
 The original timestamp, pixel values and calibration are preserved. Repeated
 saves of the same frame update that capture without creating duplicates.
+
+## Spectrum color previews (1.8.0)
+
+The compact color readout below the plot updates on every completed live frame
+and when reviewing a saved capture. Each dataset history row has a small swatch;
+click or keyboard-activate it to expand RGBA, CIELAB and HSL values. Old captures
+also get previews calculated from their own archived wavelength and count arrays.
+
+**Datasets → Include color conversion in new saves & exports** controls whether
+new saved frames contain a `color` metadata object and whether single-frame CSV,
+dataset CSV and JSON backups include conversions. The preference persists in
+this browser. With it off, exports omit color fields even for captures that have
+stored color metadata. With it on, exports calculate colors for older captures
+without changing the originals. Preview swatches always remain available.
+
+### Calculation and interpretation
+
+- Integrate the full measured spectrum over its overlap with **360–830 nm**, using
+  the CIE 1931 2° XYZ color-matching functions. Actual wavelength spacing is used,
+  with linear interpolation and exact product integration between CIE/detector
+  sample knots. Ascending and descending monotonic axes are supported.
+- Use intensity counts independently of the current absorbance/transmittance plot.
+  Apply saved optical-dark subtraction where available, then clamp negative noise
+  to zero. Do not multiply by an illuminant: this estimates the detected light's
+  color, rather than a sample's reflectance under a specified light source.
+- Normalize XYZ by the largest positive linear-sRGB channel. This preserves
+  chromaticity while choosing a relative display brightness; changes in exposure
+  alone do not represent changes in perceived brightness. These are **uncalibrated
+  detector-count estimates**, not absolute radiometric or colorimetric measurements.
+- **RGBA** uses gamma-encoded sRGB, RGB channels 0–255 and alpha fixed at 1.
+  Out-of-gamut linear channels are clipped for display and explicitly flagged.
+- **CIELAB** uses the normalized, unclipped XYZ and a **D65 2° white point**
+  (x=0.3127, y=0.3290). It is not CSS's D50 Lab. **HSL** uses the displayed sRGB
+  estimate, in degrees and percent. For out-of-gamut colors Lab retains the spectral
+  color estimate while RGBA/HSL describe its clipped display approximation.
+- Missing/invalid wavelength calibration or no visible wavelength overlap reports
+  color unavailable. A spectrum with no positive visible signal produces black.
+  Partial visible coverage is flagged; missing regions are not extrapolated.
+
+The optional `color` object retains method version, input processing, normalization,
+white point, measured wavelength range, partial/gamut flags, XYZ, RGBA, Lab and HSL.
+CSV repeats these capture-level fields on each pixel row. Backups without color
+metadata remain compatible; imported derived values are recomputed from the
+archived spectra for the supported method version.
+
+### Color data attribution
+
+CIE 2019, *Colour-matching functions of CIE 1931 standard colorimetric observer*,
+International Commission on Illumination (CIE), Vienna, AT.
+[DOI: 10.25039/CIE.DS.xvudnb9b](https://doi.org/10.25039/CIE.DS.xvudnb9b).
+The complete 1 nm table is bundled in `data/cie1931.js` under
+[CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/); numerical values
+are unchanged, with the wavelength column made implicit. Original CSV MD5:
+`17cca777db64b17170f06f67ce9d3ab7`. sRGB and CIELAB conversions follow the
+[W3C CSS Color 4 conversion formulas](https://www.w3.org/TR/css-color-4/#color-conversion-code),
+with D65 retained explicitly for this app's Lab values.
