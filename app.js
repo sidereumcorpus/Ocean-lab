@@ -1,9 +1,9 @@
-import { renderLiveColor } from './color-ui.js?v=color-1';
+import { renderLiveColor } from './color-ui.js?v=swatch-2';
 import { USBRecovery } from './usb-recovery.js?v=disconnect-1';
 import { SpectroscopySession, signalCounts, usesOpticalDark } from './spectroscopy.js?v=disconnect-1';
 import { initializeWorkspace } from "./ui.js";
 import { selectSpectrometer, createSpectrometerForDevice } from "./spectrometer.js?v=disconnect-1";
-import { DatasetPanel, downloadFile } from "./dataset-ui.js?v=color-1";
+import { DatasetPanel, downloadFile } from "./dataset-ui.js?v=swatch-2";
 import { datasetCSV } from "./datasets.js?v=color-1";
 import { gridSignature, alignGrid } from "./calibration.js?v=disconnect-1";
 import { CalibrationPanel } from "./calibration-ui.js?v=disconnect-1";
