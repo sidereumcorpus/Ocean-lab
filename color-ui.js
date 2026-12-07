@@ -6,6 +6,9 @@ export function frameColor(frame) {
 }
 function paint(swatch,color) {
   const available=color && color.status!=='unavailable';
+  // The placeholder gradient is a background image, painted above the color.
+  // Remove it for a valid result (including black); restore it when unavailable.
+  swatch.style.backgroundImage=available?'none':'';
   swatch.style.backgroundColor=available?`rgba(${color.rgba.join(',')})`:'';
   swatch.classList.toggle('unavailable',!available);
   swatch.setAttribute('aria-label',colorDescription(color));
