@@ -1,9 +1,10 @@
+import { renderLiveColor } from './color-ui.js?v=color-1';
 import { USBRecovery } from './usb-recovery.js?v=disconnect-1';
 import { SpectroscopySession, signalCounts, usesOpticalDark } from './spectroscopy.js?v=disconnect-1';
 import { initializeWorkspace } from "./ui.js";
 import { selectSpectrometer, createSpectrometerForDevice } from "./spectrometer.js?v=disconnect-1";
-import { DatasetPanel, downloadFile } from "./dataset-ui.js?v=live-snapshot-1";
-import { datasetCSV } from "./datasets.js?v=disconnect-1";
+import { DatasetPanel, downloadFile } from "./dataset-ui.js?v=color-1";
+import { datasetCSV } from "./datasets.js?v=color-1";
 import { gridSignature, alignGrid } from "./calibration.js?v=disconnect-1";
 import { CalibrationPanel } from "./calibration-ui.js?v=disconnect-1";
 
@@ -111,6 +112,7 @@ function update() {
 function clearFrame() {
   resetSpectroscopy();
   state.frame = null;
+  renderLiveColor(null);
   state.reviewing = false;
   state.wavelengths = null;
   state.factorySignature=null;
@@ -448,6 +450,7 @@ $('calibrate').addEventListener('click',()=>run(async()=>{
 function renderFrame() {
   const f = state.frame;
   if (!f) return;
+  renderLiveColor(f);
   let peakIndex = 0;
   for (let i = 1; i < f.intensities.length; i++) {
     if (f.intensities[i] > f.intensities[peakIndex]) peakIndex = i;
@@ -554,7 +557,7 @@ $('export').addEventListener('click',()=>{
   if(!state.frame)return;
   const f=state.frame;
   downloadFile('ocean-'+f.source+'-'+f.timestamp.replace(/[:.]/g,'-')+'.csv',
-    datasetCSV({name:'Single capture'},[f]),'text/csv;charset=utf-8');
+    datasetCSV({name:'Single capture'},[f],{includeColors:$('includeColors').checked}),'text/csv;charset=utf-8');
   log('CSV exported with wavelength calibration provenance.');
 });
 $("clearLog").addEventListener("click", () => { $("log").textContent = ""; });
@@ -565,6 +568,7 @@ $('deviceHelp').addEventListener('click',()=>$('helpDialog').showModal());
 $('closeHelp').addEventListener('click',()=>$('helpDialog').close());
 collections=new DatasetPanel({
   getFrame:()=>state.frame,
+  includeColors:()=>$('includeColors').checked,
   canEdit:()=>!state.busy&&!state.live&&!state.closing,
   canSave:()=>!state.closing && (state.live ? state.frames > state.liveStartFrames : !state.busy),
   isLive:()=>state.live,
@@ -629,3 +633,9 @@ update();
 draw();
 collections.init().then(()=>calibration.init(collections.store));
 
+
+// This preference affects future saves/exports; viewing color is always available.
+try { $('includeColors').checked=localStorage.getItem('ocean-lab-include-colors')!=='false'; } catch {}
+$('includeColors').addEventListener('change',()=>{
+  try {localStorage.setItem('ocean-lab-include-colors',String($('includeColors').checked));} catch {}
+});
