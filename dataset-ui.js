@@ -1,5 +1,5 @@
 import { withFrameColor } from './colorimetry.js?v=color-1';
-import { createColorPreview } from './color-ui.js?v=color-1';
+import { createColorPreview } from './color-ui.js?v=swatch-2';
 import { DatasetStore, MAX_FRAMES, framePeak, encodeBackup, decodeBackup, datasetCSV } from './datasets.js?v=color-1';
 const $=id=>document.getElementById(id);
 export function downloadFile(name,content,type) {
