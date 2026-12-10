@@ -82,14 +82,15 @@ EEPROM or firmware. IndexedDB upgrades preserve existing datasets and frames.
   using the verified USB4000 VID/PID and official Zadig download.
 - Name a dataset and add experiment notes. The active dataset stays selected
   during acquisition. If none exists, saving creates a dated dataset.
-- Single captures save automatically by default; uncheck **Save single captures**
-  for preview-only work. Demo entry itself is not automatically saved.
+- **Acquire single frame** measures a preview. **Save current frame** explicitly
+  saves it to the destination shown beside the button. Demo entry itself is not saved.
 - Add a sample label before capturing. **Save current frame** also saves a
   preview or updates the label/calibration of that same capture without duplicates.
 - Live mode is preview-only by default. Enable **Record live frames** to save
   at the chosen interval and stop at the frame limit. Integration and storage
   time can make the actual interval longer. Recording never queues USB requests.
-- Capture history shows source, integration and peak counts; **Review** displays
+- Compact history rows show swatch, name/time and exposure; **More** holds peak
+  metadata and deletion. **View** displays
   an archived spectrum even when disconnected. Calibration of archived captures
   from another session is disabled; new captures return to the current instrument.
 - Loading factory wavelengths or switching alignment prepares NEW captures.
@@ -410,7 +411,7 @@ ignored. We do not send guessed shutdown, lamp or reset commands on normal exit.
 
 ## Capture during live acquisition
 
-While live acquisition runs, **Capture frame** or **Save frame** saves the latest
+While live acquisition runs, **Save current frame** saves the latest
 completed frame to the active dataset without stopping acquisition or requesting
 an extra USB scan. This also works during timed recording; saves share a queue.
 The original timestamp, pixel values and calibration are preserved. Repeated
@@ -471,3 +472,22 @@ are unchanged, with the wavelength column made implicit. Original CSV MD5:
 `17cca777db64b17170f06f67ce9d3ab7`. sRGB and CIELAB conversions follow the
 [W3C CSS Color 4 conversion formulas](https://www.w3.org/TR/css-color-4/#color-conversion-code),
 with D65 retained explicitly for this app's Lab values.
+
+
+## Clear measurement workflow (1.9.0)
+
+- **Acquire single frame** measures without saving. **Start live / Stop** controls
+  the live stream. **Save current frame** is the single manual save action in
+  either mode; it does not interrupt live acquisition. Timed recording remains
+  an explicit opt-in. The destination is always beside Save; click its name to
+  open Datasets and choose/create a collection. If none exists, one is created
+  on the first save.
+- The plot badge distinguishes **READY**, **LIVE**, **PAUSED**, and **SAVED FRAME**.
+  Viewing history displays the selected frame name/time. **Return to live** restores
+  the latest acquisition and starts live scanning when connected. When disconnected,
+  **Return to latest frame** restores the retained acquisition without reconnecting.
+- Saved-frame rows emphasize color, sample name/time, exposure and **View**.
+  **More** contains detailed metadata and Delete; deletion still requires confirmation.
+- A larger color swatch accompanies one selected numeric format. RGBA, CIELAB D65
+  and HSL remain available from the selector and **All color values**. The selected
+  format persists on this browser. Color conversion/export settings are unchanged.
