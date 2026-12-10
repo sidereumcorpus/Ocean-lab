@@ -1,5 +1,5 @@
 import { withFrameColor } from './colorimetry.js?v=color-1';
-import { createColorPreview } from './color-ui.js?v=swatch-2';
+import { createColorPreview } from './color-ui.js?v=workflow-1';
 import { DatasetStore, MAX_FRAMES, framePeak, encodeBackup, decodeBackup, datasetCSV } from './datasets.js?v=color-1';
 const $=id=>document.getElementById(id);
 export function downloadFile(name,content,type) {
@@ -25,7 +25,7 @@ export class DatasetPanel {
       $('storageStatus').textContent='Saved on this browser and device. Export JSON backups before clearing browser data.';
     } catch(error) {
       this.ready=false;
-      $("autoSave").checked=false;$("recordLive").checked=false;
+      $("recordLive").checked=false;
       $('storageStatus').textContent='Storage unavailable: '+error.message+' You can still capture and export individual frames.';
       this.callbacks.log(error.message);
     }
@@ -46,9 +46,11 @@ export class DatasetPanel {
   }
   update() {
     const locked=this.busy||!this.callbacks.canEdit();
+    $('saveDestination').textContent=this.dataset?.name||'New collection (created on save)';
+    $('saveDestination').title=this.dataset?.name||'A new collection will be created when you save';
     for(const id of ['datasetSelect','datasetName','createDataset','datasetTitle','datasetNotes',
       'saveDatasetDetails','deleteDataset','saveFrame','exportDataset','backupDataset','importDataset',
-      'autoSave','recordLive','recordInterval','recordLimit','sampleLabel']) {
+      'recordLive','recordInterval','recordLimit','sampleLabel']) {
       $(id).disabled=!this.ready||locked;
     }
     for(const id of ['datasetTitle','datasetNotes','saveDatasetDetails','deleteDataset','exportDataset','backupDataset']) {
@@ -71,7 +73,7 @@ export class DatasetPanel {
   async ensureActive() {
     if(!this.ready)throw new Error('Dataset storage is unavailable. Turn off saving or export individual frames.');
     if(!this.dataset) {
-      const d=await this.store.create($('datasetName').value.trim()||'Dataset '+new Date().toLocaleString());
+      const d=await this.store.create($('datasetName').value.trim()||'Collection '+new Date().toLocaleString());
       this.activeId=d.id;await this.refresh();
     }
     return this.activeId;
@@ -116,34 +118,40 @@ export class DatasetPanel {
     $('historyNote').textContent=this.frames.length>100?'Showing the newest 100 captures. Exports include all '+this.frames.length+'.':'';
     if(!visible.length) {
       const tr=document.createElement('tr'),td=document.createElement('td');
-      td.colSpan=5;td.textContent='No saved captures yet.';tr.append(td);tbody.append(tr);
+      td.colSpan=2;td.textContent='No saved captures yet.';tr.append(td);tbody.append(tr);
     }
     for(const frame of visible) {
       const tr=document.createElement('tr');tr.classList.toggle('selected',frame.id===this.reviewedId);
-      const peak=framePeak(frame);
-      const cells=[frame.label||new Date(frame.timestamp).toLocaleTimeString(),
-        frame.source==='simulated'?'SIMULATED':frame.profile.toUpperCase(),
-        frame.integration.toLocaleString()+' µs'+(frame.calibration?' · aligned':''),
-        peak.intensity.toLocaleString()+(peak.wavelength===null?'':' @ '+peak.wavelength.toFixed(2)+' nm')];
-      for(const [index,value] of cells.entries()) {
-        const td=document.createElement('td');
-        if(index===0)td.append(createColorPreview(frame));
-        const label=document.createElement('span');label.textContent=value;td.append(label);tr.append(td);
-      }
-      const actions=document.createElement('td');
-      const review=document.createElement('button');review.textContent='Review';
-      review.setAttribute('aria-label','Review '+(frame.label||frame.timestamp));
+      const identity=document.createElement('td');identity.className='capture-identity';
+      identity.append(createColorPreview(frame));
+      const description=document.createElement('div');description.className='capture-description';
+      const name=document.createElement('strong');name.textContent=frame.label||new Date(frame.timestamp).toLocaleTimeString();
+      const exposure=document.createElement('small');exposure.textContent=frame.integration.toLocaleString()+' µs · '+
+        (frame.source==='simulated'?'Simulated':frame.profile.toUpperCase());
+      description.append(name,exposure);identity.append(description);tr.append(identity);
+      const actions=document.createElement('td');actions.className='capture-actions';
+      const review=document.createElement('button');review.textContent='View';
+      review.setAttribute('aria-label','View '+(frame.label||frame.timestamp));
       review.addEventListener('click',()=>{
         if(this.busy||!this.callbacks.canEdit())return;
         this.reviewedId=frame.id;this.callbacks.review(frame);this.render();this.update();
       });
+      // Less common actions and metadata stay available without crowding the list.
+      const menu=document.createElement('details');menu.className='capture-menu';
+      const summary=document.createElement('summary');summary.textContent='More';
+      summary.setAttribute('aria-label','More options for '+(frame.label||frame.timestamp));
+      const info=document.createElement('div');info.className='capture-metadata';
+      const peak=framePeak(frame);
+      info.textContent=new Date(frame.timestamp).toLocaleString()+' · '+frame.serial+' · '+
+        peak.intensity.toLocaleString()+' peak counts'+(peak.wavelength===null?'':' @ '+peak.wavelength.toFixed(2)+' nm')+
+        (frame.calibration?' · aligned':'');
       const remove=document.createElement('button');remove.textContent='Delete';remove.className='danger';
       remove.setAttribute('aria-label','Delete capture '+(frame.label||frame.timestamp));
       remove.addEventListener('click',()=>this.action(async()=>{
         if(!confirm('Delete this saved capture? Export a backup first if you need to keep it.'))return;
         await this.store.deleteFrame(frame.id);await this.refresh();
       }));
-      actions.append(review,remove);tr.append(actions);tbody.append(tr);
+      menu.append(summary,info,remove);actions.append(review,menu);tr.append(actions);tbody.append(tr);
     }
     this.update();
   }
