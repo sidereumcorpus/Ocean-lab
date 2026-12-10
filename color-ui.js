@@ -21,6 +21,9 @@ export function renderLiveColor(frame) {
   $('colorRGBA').textContent=available?c.rgba.join(', '):'—';
   $('colorLab').textContent=available?c.lab.map(v=>v.toFixed(2)).join(', '):'—';
   $('colorHSL').textContent=available?`${c.hsl[0].toFixed(1)}°, ${c.hsl[1].toFixed(1)}%, ${c.hsl[2].toFixed(1)}%`:'—';
+  const selected=$('colorFormat')?.value||'rgba';
+  const value=$('colorValue');
+  if(value)value.textContent=$(selected==='lab'?'colorLab':selected==='hsl'?'colorHSL':'colorRGBA').textContent;
   $('colorStatus').textContent=!c?'Estimated light color · capture a spectrum'
     :!available?c.reason:c.status==='no-visible-signal'?'No positive visible signal · black preview'
     :'Estimated · relative brightness'+(c.partial?' · partial visible coverage':'')+(c.outOfGamut?' · screen gamut clipped':'');
