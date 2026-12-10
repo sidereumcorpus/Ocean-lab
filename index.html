@@ -6,24 +6,25 @@
 <meta name="theme-color" content="#111820">
 <meta name="description" content="Browser-based Ocean Optics USB4000, Jaz and OBP spectrometer dashboard.">
 <title>Ocean Lab · Spectrometer</title>
-<link rel="stylesheet" href="./style.css?v=color-1">
-<script type="module" src="./app.js?v=swatch-2"></script>
+<link rel="stylesheet" href="./style.css?v=workflow-1">
+<script type="module" src="./app.js?v=workflow-1"></script>
 </head>
 <body><main class="app-shell">
 <header class="app-header"><div class="brand"><div class="eyebrow">OCEAN LAB</div><h1>Spectrometer</h1></div><div class="device-identity"><div id="status" class="status" role="status">Disconnected</div><div id="deviceInfo" class="muted">No instrument selected</div></div>
 <div class="header-actions"><button id="connect" class="primary">Connect USB</button><button id="retryUSB" disabled>Retry USB</button><button id="demo">Try demo</button><button id="disconnect" class="danger" disabled>Disconnect</button><button id="forceDisconnect" class="danger" hidden disabled>Force disconnect</button><button id="openSettings" aria-haspopup="dialog">Device settings</button><button id="deviceHelp" class="text-button" aria-haspopup="dialog">Device not found?</button></div></header>
 <div id="notice" role="status" aria-live="polite">Connect a USB4000, Jaz or OBP spectrometer, or try demo mode.</div>
 <div class="workspace"><section class="panel spectrum-panel" aria-label="Spectrum workspace">
-<div class="plot-head"><div><div class="eyebrow">SPECTRAL RESPONSE</div><h2>Intensity distribution</h2></div><div id="legend" class="legend">Awaiting acquisition</div></div>
+<div class="plot-head"><div><div class="eyebrow">SPECTRAL RESPONSE</div><h2 id="measurementTitle">Intensity distribution</h2></div><div id="legend" class="legend">Awaiting acquisition</div></div>
+<div class="measurement-context"><span id="measurementState" class="measurement-badge" data-state="ready">READY</span><button id="returnToLive" hidden>Return to live</button></div>
 <div class="canvas-wrap"><canvas id="plot" role="img" aria-label="Spectrum intensity plot"></canvas>
 <div id="empty" class="empty"><strong>Your spectrum starts here.</strong><p>Capture a frame to inspect detector counts and locate the strongest peak.</p></div></div>
 <div id="cursor">Move over the plot to inspect a sample.</div>
 <div class="metrics"><div class="metric"><span>PIXELS</span><strong id="pixels">—</strong></div><div class="metric"><span>PEAK COUNTS</span><strong id="peak">—</strong></div><div class="metric"><span>PEAK POSITION</span><strong id="position">—</strong></div></div>
 <div class="live-color" aria-label="Estimated spectrum color">
 <span id="liveColorSwatch" class="color-swatch live-swatch" role="img" aria-label="No spectrum color yet"></span>
-<div class="color-readout"><div class="color-values"><span><b>RGBA</b> <output id="colorRGBA">—</output></span><span><b>CIELAB · D65</b> <output id="colorLab">—</output></span><span><b>HSL</b> <output id="colorHSL">—</output></span></div><small id="colorStatus">Estimated light color · capture a spectrum</small></div></div>
+<div class="color-readout"><div class="color-primary"><label for="colorFormat">Estimated light color</label><select id="colorFormat" aria-label="Color number format"><option value="rgba">RGBA</option><option value="lab">CIELAB · D65</option><option value="hsl">HSL</option></select><output id="colorValue">—</output></div><details class="color-details"><summary>All color values</summary><div class="color-values"><span><b>RGBA</b> <output id="colorRGBA">—</output></span><span><b>CIELAB · D65</b> <output id="colorLab">—</output></span><span><b>HSL</b> <output id="colorHSL">—</output></span></div></details><small id="colorStatus">Estimated light color · capture a spectrum</small></div></div>
 <small id="frameInfo">No frame captured</small>
-<div class="capture-bar" aria-label="Capture controls"><div class="buttons"><button id="capture" class="primary" disabled>Capture</button><button id="live" disabled>Start live</button><button id="stop" class="danger" disabled>Stop</button></div><div class="buttons"><button id="saveFrame" disabled>Save frame</button><button id="export" disabled>Export CSV</button></div></div>
+<div class="capture-bar" aria-label="Capture controls"><div class="buttons"><button id="capture" class="primary" disabled>Acquire single frame</button><button id="live" disabled>Start live</button><button id="stop" class="danger" disabled>Stop</button></div><div class="save-controls"><div class="save-target">Save to: <button id="saveDestination" class="inline-button" data-open-tab="datasets">New collection (created on save)</button></div><div class="buttons"><button id="saveFrame" class="primary" disabled>Save current frame</button><button id="export" disabled>Export CSV</button></div></div></div>
 </section>
 <aside class="control-dock" aria-label="Instrument workspace">
 <div class="workspace-tabs" role="tablist" aria-label="Workspace">
@@ -44,7 +45,7 @@
 <p class="note">Derived views are session-only. Save and CSV retain saturation-scaled intensity counts and optical-black metadata. Invalid ratios appear as gaps. Changing integration time or spectrum mode clears dark/reference.</p>
 </details>
 <label for="sampleLabel">Sample label · optional</label><input id="sampleLabel" maxlength="120" placeholder="e.g. Red filter · trial 1">
-<div class="option-card"><label class="check"><input id="autoSave" type="checkbox" checked> Save single captures to dataset</label>
+<div class="option-card">
 <label class="check"><input id="recordLive" type="checkbox"> Record live frames to dataset</label>
 <div id="recordingFields" hidden><div class="grid2"><div><label for="recordInterval">Save interval · seconds</label><input id="recordInterval" type="number" min="1" max="3600" step="1" value="1"></div><div><label for="recordLimit">Frames per recording</label><input id="recordLimit" type="number" min="1" max="2000" step="1" value="30"></div></div></div>
 <p id="recordState" class="note">Live mode is preview-only. Enable recording above to save a series.</p><small id="saveStatus" role="status"></small></div>
@@ -58,7 +59,7 @@
 <label class="check color-option"><input id="includeColors" type="checkbox" checked> Include color conversion in new saves & exports</label>
 <details class="color-help"><summary>About estimated colors</summary><p class="note">Swatches combine the visible intensity spectrum using the CIE 1931 2° observer. Brightness is normalized to the largest linear sRGB channel; alpha is 1. CIELAB uses D65 white, before display gamut clipping. HSL describes the displayed sRGB color. Colors always use intensity counts, independent of the plot view, with optical dark subtracted where available and negative noise clipped to zero.</p><p class="note">Detector counts are not radiometrically calibrated: these are relative color estimates, not absolute color measurements. Partial coverage and screen gamut clipping are flagged. This toggle affects new saves and CSV/JSON exports, including old frames exported now; it does not change existing stored entries. Swatches remain visible when it is off.</p></details>
 <p id="datasetSummary" class="note">Loading…</p>
-<div class="table-wrap"><table><thead><tr><th>Capture</th><th>Source</th><th>Integration</th><th>Peak counts</th><th>Actions</th></tr></thead><tbody id="captureRows"><tr><td colspan="5">No saved captures yet.</td></tr></tbody></table></div>
+<div class="table-wrap"><table class="capture-list"><thead><tr><th>Saved frames</th><th>Actions</th></tr></thead><tbody id="captureRows"><tr><td colspan="2">No saved captures yet.</td></tr></tbody></table></div>
 <small id="historyNote"></small>
 <div class="buttons dataset-exports"><button id="exportDataset" disabled>Export dataset CSV</button><button id="backupDataset" disabled>Backup JSON</button><button id="importDataset" disabled>Import JSON</button><input id="importFile" type="file" accept=".json,application/json" hidden></div>
 <p id="storageStatus" class="note">Opening local dataset storage…</p>
