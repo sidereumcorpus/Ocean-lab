@@ -1,9 +1,9 @@
-import { renderLiveColor } from './color-ui.js?v=swatch-2';
+import { renderLiveColor } from './color-ui.js?v=workflow-1';
 import { USBRecovery } from './usb-recovery.js?v=disconnect-1';
 import { SpectroscopySession, signalCounts, usesOpticalDark } from './spectroscopy.js?v=disconnect-1';
 import { initializeWorkspace } from "./ui.js";
 import { selectSpectrometer, createSpectrometerForDevice } from "./spectrometer.js?v=disconnect-1";
-import { DatasetPanel, downloadFile } from "./dataset-ui.js?v=swatch-2";
+import { DatasetPanel, downloadFile } from "./dataset-ui.js?v=workflow-1";
 import { datasetCSV } from "./datasets.js?v=color-1";
 import { gridSignature, alignGrid } from "./calibration.js?v=disconnect-1";
 import { CalibrationPanel } from "./calibration-ui.js?v=disconnect-1";
@@ -11,7 +11,7 @@ import { CalibrationPanel } from "./calibration-ui.js?v=disconnect-1";
 const $ = id => document.getElementById(id);
 const state = {
   driver: null, demo: false, busy: false, live: false, liveStartFrames: 0,
-  closing: false, forceClosing: false, epoch: 0, frame: null, wavelengths: null, frames: 0, reviewing: false, factorySignature: null
+  closing: false, forceClosing: false, epoch: 0, frame: null, lastFrame: null, wavelengths: null, frames: 0, reviewing: false, factorySignature: null
 };
 const canvas = $("plot");
 const ctx = canvas.getContext("2d");
@@ -86,12 +86,11 @@ function update() {
   ["live","calibrate"].forEach(id => {
     $(id).disabled = !connected || state.busy || dataBusy || state.live || state.closing;
   });
-  // Live capture snapshots a completed frame; it never starts a second USB scan.
-  $("capture").disabled = state.live
-    ? !connected || !state.frame || state.frames <= state.liveStartFrames || state.reviewing || !collections?.ready || dataBusy || state.closing
-    : !connected || state.busy || dataBusy || state.closing;
-  $("capture").textContent = state.live ? "Capture frame" : "Capture";
-  $("capture").title = state.live ? "Save the latest completed live frame to the dataset" : "Acquire a single spectrum";
+  // Acquisition and saving are distinct actions. Live scans own the USB queue.
+  $("capture").disabled = !connected || state.busy || dataBusy || state.live || state.closing;
+  $("capture").textContent = "Acquire single frame";
+  $("capture").title = "Measure one spectrum; use Save current frame to keep it";
+  updateMeasurementView();
   if(state.reviewing) $("calibrate").disabled=true;
   $("stop").disabled = !state.live;
   $("export").disabled = !state.frame;
@@ -112,6 +111,7 @@ function update() {
 function clearFrame() {
   resetSpectroscopy();
   state.frame = null;
+  state.lastFrame = null;
   renderLiveColor(null);
   state.reviewing = false;
   state.wavelengths = null;
@@ -368,17 +368,16 @@ async function acquire(config, {reference = false} = {}) {
     source: demo ? "simulated" : "hardware",
     serial: demo ? "DEMO" : state.driver.serialNumber || state.driver.device.serialNumber || ""
   };
+  state.lastFrame=state.frame;
   renderFrame();
   return state.frame;
 }
 $("capture").addEventListener("click", () => {
-  if(state.live) { void collections.captureFrame(); return; }
   void run(async () => {
   const config = settings(), epoch = state.epoch;
   await prepare(config);
   if (epoch !== state.epoch) return;
   const frame=await acquire(config);
-  if(frame && $('autoSave').checked) await collections.save(frame);
   if (epoch === state.epoch && active()) {
     notify(state.demo ? "Simulated frame captured." : "Spectrum captured.");
     log("Single frame captured.");
@@ -393,6 +392,9 @@ $("live").addEventListener("click", () => run(async () => {
   const datasetId=recording?await collections.ensureActive():null;
   await prepare(config);
   if (epoch !== state.epoch) return;
+  state.reviewing=false;
+  if(state.lastFrame)state.frame=state.lastFrame;
+  renderFrame();
   state.liveStartFrames = state.frames;
   state.live = true;
   update();
@@ -447,9 +449,34 @@ $('calibrate').addEventListener('click',()=>run(async()=>{
   log('Loaded factory wavelength grid.');
 }));
 
+function updateMeasurementView() {
+  const saved=state.reviewing;
+  const badge=$('measurementState');
+  badge.textContent=saved?'SAVED FRAME':state.live?'LIVE':state.frame?'PAUSED':'READY';
+  badge.dataset.state=saved?'saved':state.live?'live':state.frame?'paused':'ready';
+  $('measurementTitle').textContent=saved
+    ? state.frame.label || 'Saved frame · '+new Date(state.frame.timestamp).toLocaleTimeString()
+    : state.live?'Live spectrum':state.frame?'Latest measurement':'Intensity distribution';
+  $('returnToLive').hidden=!saved;
+  $('returnToLive').textContent=active()?'Return to live':'Return to latest frame';
+  $('returnToLive').disabled=state.busy||state.closing||Boolean(collections?.busy);
+}
+$('returnToLive').addEventListener('click',()=>{
+  if(state.busy||state.closing||collections?.busy)return;
+  state.reviewing=false;state.frame=state.lastFrame;
+  $('sampleLabel').value=state.frame?.label||'';
+  collections.reviewedId='';collections.render();
+  renderFrame();update();
+  if(active())$('live').click();
+});
 function renderFrame() {
   const f = state.frame;
-  if (!f) return;
+  updateMeasurementView();
+  if (!f) {
+    for(const id of ['pixels','peak','position'])$(id).textContent='—';
+    $('frameInfo').textContent='No frame acquired';
+    $('legend').textContent='Awaiting acquisition';renderLiveColor(null);draw();return;
+  }
   renderLiveColor(f);
   let peakIndex = 0;
   for (let i = 1; i < f.intensities.length; i++) {
@@ -574,7 +601,7 @@ collections=new DatasetPanel({
   isLive:()=>state.live,
   review:frame=>{
     state.frame=frame;state.reviewing=true;$('sampleLabel').value=frame.label||'';
-    renderFrame();notify('Reviewing a saved capture. Capture a new frame to return to acquisition.');update();
+    renderFrame();notify('Viewing a saved frame. Return to live to resume acquisition.');update();
   },
   update,notify,log
 });
@@ -639,3 +666,13 @@ try { $('includeColors').checked=localStorage.getItem('ocean-lab-include-colors'
 $('includeColors').addEventListener('change',()=>{
   try {localStorage.setItem('ocean-lab-include-colors',String($('includeColors').checked));} catch {}
 });
+
+$('colorFormat').addEventListener('change',()=>{
+  renderLiveColor(state.frame);
+  try{localStorage.setItem('ocean-lab-color-format',$('colorFormat').value);}catch{}
+});
+try {
+  const format=localStorage.getItem('ocean-lab-color-format');
+  if(['rgba','lab','hsl'].includes(format))$('colorFormat').value=format;
+} catch {}
+renderLiveColor(state.frame);
