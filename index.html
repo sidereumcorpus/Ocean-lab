@@ -7,17 +7,17 @@
 <meta name="description" content="Browser-based Ocean Optics USB4000, Jaz and OBP spectrometer dashboard.">
 <title>Ocean Lab · Spectrometer</title>
 <link rel="stylesheet" href="./style.css?v=workflow-1">
-<script type="module" src="./app.js?v=workflow-1"></script>
+<script type="module" src="./app.js?v=guide-1"></script>
 </head>
 <body><main class="app-shell">
 <header class="app-header"><div class="brand"><div class="eyebrow">OCEAN LAB</div><h1>Spectrometer</h1></div><div class="device-identity"><div id="status" class="status" role="status">Disconnected</div><div id="deviceInfo" class="muted">No instrument selected</div></div>
-<div class="header-actions"><button id="connect" class="primary">Connect USB</button><button id="retryUSB" disabled>Retry USB</button><button id="demo">Try demo</button><button id="disconnect" class="danger" disabled>Disconnect</button><button id="forceDisconnect" class="danger" hidden disabled>Force disconnect</button><button id="openSettings" aria-haspopup="dialog">Device settings</button><button id="deviceHelp" class="text-button" aria-haspopup="dialog">Device not found?</button></div></header>
+<div class="header-actions"><a class="text-button" href="./docs/guide.html" target="_blank" rel="noopener">User guide</a><button id="connect" class="primary">Connect USB</button><button id="retryUSB" disabled>Retry USB</button><button id="demo">Try demo</button><button id="disconnect" class="danger" disabled>Disconnect</button><button id="forceDisconnect" class="danger" hidden disabled>Force disconnect</button><button id="openSettings" aria-haspopup="dialog">Device settings</button><button id="deviceHelp" class="text-button" aria-haspopup="dialog">Device not found?</button></div></header>
 <div id="notice" role="status" aria-live="polite">Connect a USB4000, Jaz or OBP spectrometer, or try demo mode.</div>
 <div class="workspace"><section class="panel spectrum-panel" aria-label="Spectrum workspace">
 <div class="plot-head"><div><div class="eyebrow">SPECTRAL RESPONSE</div><h2 id="measurementTitle">Intensity distribution</h2></div><div id="legend" class="legend">Awaiting acquisition</div></div>
 <div class="measurement-context"><span id="measurementState" class="measurement-badge" data-state="ready">READY</span><button id="returnToLive" hidden>Return to live</button></div>
 <div class="canvas-wrap"><canvas id="plot" role="img" aria-label="Spectrum intensity plot"></canvas>
-<div id="empty" class="empty"><strong>Your spectrum starts here.</strong><p>Capture a frame to inspect detector counts and locate the strongest peak.</p></div></div>
+<div id="empty" class="empty"><strong>Your spectrum starts here.</strong><p>Choose Try demo to explore a simulated spectrum, or connect an instrument and acquire a frame.</p></div></div>
 <div id="cursor">Move over the plot to inspect a sample.</div>
 <div class="metrics"><div class="metric"><span>PIXELS</span><strong id="pixels">—</strong></div><div class="metric"><span>PEAK COUNTS</span><strong id="peak">—</strong></div><div class="metric"><span>PEAK POSITION</span><strong id="position">—</strong></div></div>
 <div class="live-color" aria-label="Estimated spectrum color">
