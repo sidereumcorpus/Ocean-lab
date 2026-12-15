@@ -1,5 +1,7 @@
 # USB4000 / OBP hardware audit — 2026-11-17
 
+> **Historical audit.** The original findings below describe earlier releases. See the [final pixel-index correction](#152-correction-from-paired-oceanview-measurements) and [current technical reference](docs/technical.md) for the readout convention used today.
+
 Audited baseline: e0ba9bcd18e0557a9c7b74c81acef3df4bd6269a. Updated application: 1.5.0.
 
 ## Findings and disposition
