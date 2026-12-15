@@ -508,7 +508,7 @@ function draw() {
   $("empty").style.display = f ? "none" : "grid";
   plotBox = null;
   if (!f) return;
-  const left = 65, right = 20, top = 15, bottom = 48;
+  const left = 98, right = 25, top = 15, bottom = 48;
   const width = w-left-right, height = h-top-bottom;
   if (width <= 0 || height <= 0) return;
   refreshSpectroscopy();
@@ -535,7 +535,7 @@ function draw() {
     ctx.strokeStyle = "#344353";
     ctx.beginPath(); ctx.moveTo(left,y); ctx.lineTo(w-right,y); ctx.stroke();
     ctx.fillStyle = "#adbdcd"; ctx.textAlign = "right";
-    ctx.fillText((yMax-(yMax-yMin)*n/4).toLocaleString(undefined,{maximumFractionDigits:2}),left-10,y+4);
+    ctx.fillText((yMax-(yMax-yMin)*n/4).toLocaleString(undefined,{maximumFractionDigits:2}),left-10,y+4,64);
   }
   for (let n = 0; n <= 4; n++) {
     const x = left + width*n/4, value = xMin + (xMax-xMin)*n/4;
